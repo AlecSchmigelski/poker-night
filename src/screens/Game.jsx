@@ -391,7 +391,12 @@ function PlayerActions({ playerId, onClose, onRebuy, onCashOut }) {
             onClick={() => {
               // Sitting back down reopens the seat; their stack goes back into
               // the count and they can buy in again.
-              dispatch({ type: 'SET_CASH_OUT', playerId, amount: null })
+              dispatch({
+                type: 'SET_CASH_OUT',
+                playerId,
+                amount: null,
+                label: { text: `${p.name} sat back down` },
+              })
               onClose()
             }}
           >

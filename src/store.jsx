@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useReducer } from 'react
 import { uid } from './lib/id'
 import { EMPTY, sanitise } from './lib/persist'
 import { minimizePayments, nets } from './lib/settle'
+import { withUndo } from './lib/undo'
 
 const KEY = 'poker-night/v1'
 
@@ -265,29 +266,12 @@ function reducer(state, action) {
   }
 }
 
-// Actions that change money get one level of undo, surfaced as a toast.
-const UNDOABLE = new Set([
-  'BUY_IN', 'REMOVE_LAST_BUY_IN', 'REMOVE_SEAT', 'FINISH_GAME', 'SET_CASH_OUT',
-  'CANCEL_GAME', 'DELETE_PLAYER', 'DELETE_GROUP', 'DELETE_HISTORY', 'EDIT_NIGHT',
-])
-
-function withUndo(state, action) {
-  if (action.type === 'UNDO') {
-    return state.past ? { ...state.past, past: null, undoLabel: null } : state
-  }
-  const next = reducer(state, action)
-  if (next === state) return state
-  if (!UNDOABLE.has(action.type)) return { ...next, past: state.past, undoLabel: state.undoLabel }
-  const clean = { ...state }
-  delete clean.past
-  delete clean.undoLabel
-  return { ...next, past: clean, undoLabel: action.label || 'Change' }
-}
+const undoable = withUndo(reducer)
 
 const Ctx = createContext(null)
 
 export function StoreProvider({ children }) {
-  const [state, dispatch] = useReducer(withUndo, null, () => ({
+  const [state, dispatch] = useReducer(undoable, null, () => ({
     ...load(),
     past: null,
     undoLabel: null,

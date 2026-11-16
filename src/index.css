@@ -27,11 +27,14 @@
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
 
-  /* The undo toast floats above the dock, over the scroll area. The scroll
-     area reserves exactly its footprint at the bottom so it can never land on
-     top of content. Keep these two in step with .toast's min-height. */
+  /* The undo toast sits inside the dock, in its flow. It used to float over
+     the scroll area with the scroll area reserving its footprint, which only
+     held while the content was shorter than the screen: with six players on
+     the table it landed squarely on "Add player" and "Options" again, and on
+     the cash-out screen it covered the next two stacks the host had to type
+     into. In flow it cannot cover anything — the dock grows, the list gets
+     shorter, and every tap lands where it looks. */
   --toast-h: 56px;
-  --toast-gap: 8px;
 
   color-scheme: dark;
   font-family: ui-sans-serif, -apple-system, 'SF Pro Text', 'Segoe UI', Inter, Roboto, sans-serif;
@@ -130,16 +133,6 @@ input { -webkit-appearance: none; }
   padding: 0 18px 8px;
   position: relative;
   z-index: 1;
-}
-
-/* The toast floats above the dock, over the scroll area, on an opaque
-   background — it used to sit squarely on top of "Add player" and "Options"
-   and swallow their taps for the four seconds it was up. While one exists the
-   scroll area grows by exactly its footprint, so it lands on reserved space
-   instead of on content. Growing the padding only extends the scrollable area
-   downwards, so nothing already on screen moves. */
-.main:has(.toast) .scroll {
-  padding-bottom: calc(8px + var(--toast-h) + var(--toast-gap));
 }
 
 .dock {
@@ -469,10 +462,7 @@ input { -webkit-appearance: none; }
 /* ---------- toast ---------- */
 
 .toast {
-  position: absolute;
-  left: 18px;
-  right: 18px;
-  bottom: calc(100% + var(--toast-gap));
+  margin: 0 18px 10px;
   min-height: var(--toast-h);
   box-sizing: border-box;
   background: #332B26;
@@ -486,7 +476,6 @@ input { -webkit-appearance: none; }
   gap: 12px;
   box-shadow: 0 14px 34px -8px rgba(0, 0, 0, 0.75);
   animation: rise 0.18s ease;
-  z-index: 5;
 }
 .toast > span {
   min-width: 0;
