@@ -3,6 +3,7 @@ import { uid } from './lib/id'
 import { EMPTY, sanitise } from './lib/persist'
 import { minimizePayments, nets } from './lib/settle'
 import { withUndo } from './lib/undo'
+import { emptySeat, openingSeats } from './lib/seats'
 
 const KEY = 'poker-night/v1'
 
@@ -20,10 +21,6 @@ function load() {
   } catch {
     return EMPTY
   }
-}
-
-function seatFor(playerId) {
-  return { playerId, buyIns: [], cashOut: null }
 }
 
 function reducer(state, action) {
@@ -79,24 +76,30 @@ function reducer(state, action) {
     case 'DELETE_GROUP':
       return { ...state, groups: state.groups.filter((g) => g.id !== action.id) }
 
-    case 'START_GAME':
+    case 'START_GAME': {
+      // Everyone buying in at once is how a home game actually starts, so it
+      // is the default: openingBuyIn is the amount they are all in for.
+      // Passing nothing seats them owing, for a table where people pay as
+      // they sit down.
+      const at = Date.now()
       return {
         ...state,
         game: {
           id: uid(),
-          startedAt: Date.now(),
+          startedAt: at,
           defaultBuyIn: action.defaultBuyIn,
           phase: 'playing',
-          seats: action.playerIds.map(seatFor),
+          seats: openingSeats(action.playerIds, action.openingBuyIn, at),
           payments: [],
         },
       }
+    }
 
     case 'ADD_SEAT': {
       if (state.game.seats.some((s) => s.playerId === action.playerId)) return state
       return {
         ...state,
-        game: { ...state.game, seats: [...state.game.seats, seatFor(action.playerId)] },
+        game: { ...state.game, seats: [...state.game.seats, emptySeat(action.playerId)] },
       }
     }
 

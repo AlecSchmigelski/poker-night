@@ -14,6 +14,11 @@ export function NewGame() {
   const [custom, setCustom] = useState('')
   const [sheet, setSheet] = useState(null)
   const [newName, setNewName] = useState('')
+  // Everyone hands over money at once at the start of a home game, so that is
+  // the default: six taps of "+" before the first hand was the app making the
+  // host do the typical case the long way. A table where people pay as they
+  // sit down turns it off and seats them owing, as before.
+  const [buyInNow, setBuyInNow] = useState(true)
 
   const amount = custom.trim() ? toCents(custom) : preset
   const cold = state.players.length === 0
@@ -61,6 +66,16 @@ export function NewGame() {
               onChange={(e) => setCustom(e.target.value)}
             />
           </span>
+        </div>
+
+        <div className="sec"><span>At the start</span></div>
+        <div className="chips">
+          <button className="chip" data-on={buyInNow} onClick={() => setBuyInNow(true)}>
+            Everyone buys in
+          </button>
+          <button className="chip" data-on={!buyInNow} onClick={() => setBuyInNow(false)}>
+            One at a time
+          </button>
         </div>
 
         {state.groups.length > 0 && (
@@ -138,7 +153,12 @@ export function NewGame() {
           className={`btn${selected.length < 2 || amount <= 0 ? ' off' : ''}`}
           disabled={selected.length < 2 || amount <= 0}
           onClick={() =>
-            dispatch({ type: 'START_GAME', playerIds: selected, defaultBuyIn: amount })
+            dispatch({
+              type: 'START_GAME',
+              playerIds: selected,
+              defaultBuyIn: amount,
+              openingBuyIn: buyInNow ? amount : null,
+            })
           }
         >
           {amount <= 0
@@ -147,7 +167,11 @@ export function NewGame() {
               ? 'Add two players to start'
               : selected.length < 2
                 ? `Pick ${2 - selected.length} more player${selected.length === 1 ? '' : 's'}`
-                : `Start game · ${selected.length} players at ${fmt(amount)}`}
+                : buyInNow
+                  // The money is the point, so the button says what will be on
+                  // the table the moment it is pressed.
+                  ? `Start game · ${selected.length} in for ${fmt(amount)}`
+                  : `Start game · ${selected.length} players, none in yet`}
         </button>
       </Dock>
 
