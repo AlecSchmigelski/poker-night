@@ -71,10 +71,10 @@ export function NewGame() {
         <div className="sec"><span>At the start</span></div>
         <div className="chips">
           <button className="chip" data-on={buyInNow} onClick={() => setBuyInNow(true)}>
-            Everyone buys in
+            Equal buy ins
           </button>
           <button className="chip" data-on={!buyInNow} onClick={() => setBuyInNow(false)}>
-            One at a time
+            Various
           </button>
         </div>
 
