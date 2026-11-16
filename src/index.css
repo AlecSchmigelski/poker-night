@@ -27,14 +27,6 @@
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
 
-  /* The undo toast sits inside the dock, in its flow. It used to float over
-     the scroll area with the scroll area reserving its footprint, which only
-     held while the content was shorter than the screen: with six players on
-     the table it landed squarely on "Add player" and "Options" again, and on
-     the cash-out screen it covered the next two stacks the host had to type
-     into. In flow it cannot cover anything — the dock grows, the list gets
-     shorter, and every tap lands where it looks. */
-  --toast-h: 56px;
 
   color-scheme: dark;
   font-family: ui-sans-serif, -apple-system, 'SF Pro Text', 'Segoe UI', Inter, Roboto, sans-serif;
@@ -461,30 +453,38 @@ input { -webkit-appearance: none; }
 
 /* ---------- toast ---------- */
 
+/* The undo line sits inside the dock, in its flow, so it cannot cover
+   anything. It was a card — 56px tall with its own border, radius and drop
+   shadow — which read as something that had landed on the screen and took a
+   third of the space above the button with it. It is one line of small type
+   now, on the same hairline rule that separates every other band in this app.
+   What happened belongs next to what you do about it, not in a panel of its
+   own. */
 .toast {
-  margin: 0 18px 10px;
-  min-height: var(--toast-h);
-  box-sizing: border-box;
-  background: #332B26;
-  border: 1px solid #473D36;
-  border-radius: 14px;
-  padding: 14px 16px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 14.5px;
   gap: 12px;
-  box-shadow: 0 14px 34px -8px rgba(0, 0, 0, 0.75);
+  padding: 9px 18px 10px;
+  background: var(--table);
+  border-top: 1px solid var(--hairline);
+  font-size: 13px;
+  color: var(--smoke);
   animation: rise 0.18s ease;
 }
+/* The dock's own top padding would leave the rule floating in the gradient. */
+.main:has(.toast) .dock { padding-top: 0; }
+.toast + #dock-slot .dock-inner { padding-top: 12px; }
 .toast > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.toast b { font-weight: 600; font-variant-numeric: tabular-nums; }
-.toast .u { color: var(--brass); font-weight: 640; padding: 4px 6px; }
+.toast b { color: var(--chalk); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Still brass, still the only thing here you can touch, but sized as a link
+   rather than as a second button. The hit area stays a comfortable 44px. */
+.toast .u { color: var(--brass); font-weight: 640; margin: -12px -6px; padding: 12px 6px; }
 
 @keyframes rise {
   from { opacity: 0; transform: translateY(8px); }

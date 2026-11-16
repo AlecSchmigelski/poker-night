@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react'
 import { useStore } from '../store'
 import { fmt, fmtSigned } from '../lib/money'
 import { countedTotal, potTotal } from '../lib/settle'
@@ -13,6 +14,32 @@ export function CashOut() {
   const entered = toCount.filter((s) => s.cashOut != null).length
   const allEntered = entered === toCount.length
   const remaining = toCount.length - entered
+
+  // The keypad iOS shows for a money field has no return key, so typing a
+  // stack had no end: the number went in on every keystroke but nothing said
+  // so, and with the keyboard up over most of the list there was nowhere safe
+  // to tap next. While a field is live the dock button becomes the way out —
+  // same button, same place, always above the keyboard.
+  const [live, setLive] = useState(null)
+  const inputs = useRef({})
+
+  // The next stack still waiting, starting after the one being typed and
+  // wrapping round, so the button walks the table in seat order however the
+  // host jumped into it.
+  const nextWaiting = () => {
+    const i = toCount.findIndex((s) => s.playerId === live)
+    const order = [...toCount.slice(i + 1), ...toCount.slice(0, Math.max(i, 0))]
+    return order.find((s) => s.cashOut == null)?.playerId ?? null
+  }
+
+  const go = (playerId) => {
+    const el = inputs.current[playerId]
+    if (!el) return
+    el.focus()
+    // The keyboard has already shrunk the view, so a row further down the
+    // table can be off-screen by the time it takes focus.
+    el.closest('.row')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }
 
   // Red is reserved for "you say you are done and you are not." While stacks
   // are still outstanding the bar stays quiet.
@@ -72,10 +99,27 @@ export function CashOut() {
                 <Avatar player={p} size={30} />
                 <div className="who">
                   <div className="nm sm">{p.name}</div>
-                  <div className="meta num">in {fmt(total)}</div>
+                  {/* The number typed comes straight back as what it means
+                      for them, which is the only confirmation this screen can
+                      give: the keypad has no return key to press. It steps
+                      aside while the field is live so it is not changing under
+                      the host's thumb mid-digit. */}
+                  <div className="meta num">
+                    in {fmt(total)}
+                    {seat.cashOut != null && seat.playerId !== live && (
+                      <> · {seat.cashOut === total ? 'even' : fmtSigned(seat.cashOut - total)}</>
+                    )}
+                  </div>
                 </div>
                 <MoneyInput
                   cents={seat.cashOut}
+                  inputRef={(el) => {
+                    inputs.current[seat.playerId] = el
+                  }}
+                  onFocus={() => setLive(seat.playerId)}
+                  // Blur fires before the next field's focus, so a plain reset
+                  // would blank the button for a frame between two rows.
+                  onBlur={() => setLive((id) => (id === seat.playerId ? null : id))}
                   onCents={(amount) =>
                     dispatch({ type: 'SET_CASH_OUT', playerId: seat.playerId, amount })
                   }
@@ -93,17 +137,33 @@ export function CashOut() {
       </div>
 
       <Dock>
-        <button
-          className={`btn${!allEntered ? ' off' : diff !== 0 ? ' bad' : ''}`}
-          disabled={!allEntered || diff !== 0}
-          onClick={() => dispatch({ type: 'SET_PHASE', phase: 'settle' })}
-        >
-          {!allEntered
-            ? 'Enter every stack'
-            : diff !== 0
-              ? `Off by ${fmt(Math.abs(diff))}`
-              : 'Settle up'}
-        </button>
+        {live ? (
+          <button
+            className="btn"
+            // The button must not take focus off the field before it runs, or
+            // iOS drops the keyboard and the next field has to raise it again.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              const next = nextWaiting()
+              if (next) go(next)
+              else inputs.current[live]?.blur()
+            }}
+          >
+            {nextWaiting() ? `Next · ${player(nextWaiting()).name}` : 'Done'}
+          </button>
+        ) : (
+          <button
+            className={`btn${!allEntered ? ' off' : diff !== 0 ? ' bad' : ''}`}
+            disabled={!allEntered || diff !== 0}
+            onClick={() => dispatch({ type: 'SET_PHASE', phase: 'settle' })}
+          >
+            {!allEntered
+              ? 'Enter every stack'
+              : diff !== 0
+                ? `Off by ${fmt(Math.abs(diff))}`
+                : 'Settle up'}
+          </button>
+        )}
       </Dock>
     </>
   )

@@ -80,7 +80,18 @@ export function Icon({ name }) {
 // A money field that keeps the "$" as furniture rather than as typed input.
 // It holds its own draft string: deriving the text from cents on every render
 // rewrites "47." into "47.00" under the cursor and makes cents impossible to type.
-export function MoneyInput({ cents, onCents, placeholder = '0', autoFocus }) {
+export function MoneyInput({
+  cents,
+  onCents,
+  placeholder = '0',
+  autoFocus,
+  // The decimal keypad iOS shows for inputMode="decimal" has no return key, so
+  // a screen with several of these has to offer its own way out. It needs the
+  // element to move focus along, and needs to know which field is live.
+  inputRef,
+  onFocus,
+  onBlur,
+}) {
   const [draft, setDraft] = useState(display(cents))
 
   // Resync only when the value changed somewhere else (an undo, a reset).
@@ -95,10 +106,15 @@ export function MoneyInput({ cents, onCents, placeholder = '0', autoFocus }) {
       <input
         className="num"
         inputMode="decimal"
+        ref={inputRef}
         autoFocus={autoFocus}
         placeholder={placeholder}
         value={draft}
-        onFocus={(e) => e.target.select()}
+        onFocus={(e) => {
+          e.target.select()
+          onFocus?.()
+        }}
+        onBlur={() => onBlur?.()}
         onChange={(e) => {
           const raw = e.target.value
           if (!/^[0-9]*\.?[0-9]{0,2}$/.test(raw)) return
