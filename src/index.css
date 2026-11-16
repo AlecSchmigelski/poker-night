@@ -346,6 +346,10 @@ input { -webkit-appearance: none; }
 .pay .names em { font-style: normal; color: var(--smoke); font-weight: 500; }
 .pay .big { font-size: 23px; font-weight: 680; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
 .pay .acts { display: flex; gap: 7px; margin-top: 13px; }
+/* Names the one person a row's buttons are for. On the shared page every
+   viewer is someone different and the page cannot tell which. */
+.pay .whoami { margin-top: 13px; font-size: 12.5px; font-weight: 560; color: var(--smoke); }
+.pay .whoami + .acts { margin-top: 7px; }
 .pay .act {
   flex: 1;
   text-align: center;

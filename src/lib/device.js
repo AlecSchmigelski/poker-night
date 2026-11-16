@@ -75,11 +75,17 @@ export function canShareFiles() {
   return typeof navigator.canShare === 'function' && typeof navigator.share === 'function'
 }
 
-export async function shareFile(blob, filename, title) {
+// `text` rides along with the file when the platform will carry both — the
+// recap card is a PNG, so a link can only reach the group chat as text beside
+// it. Asked for rather than assumed: some share targets silently drop the text
+// when a file is attached, and the image is the part that must survive.
+export async function shareFile(blob, filename, title, text) {
   const file = new File([blob], filename, { type: blob.type || 'application/octet-stream' })
   if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+    const payload = { files: [file], title }
+    if (text && navigator.canShare({ files: [file], text })) payload.text = text
     try {
-      await navigator.share({ files: [file], title })
+      await navigator.share(payload)
       return 'shared'
     } catch {
       return 'cancelled'

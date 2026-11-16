@@ -1,4 +1,10 @@
-import { buildSnapshot, encodeSnapshot, decodeSnapshot, snapshotTotals } from '../src/lib/share.js'
+import {
+  buildSnapshot,
+  encodeSnapshot,
+  decodeSnapshot,
+  snapshotHandles,
+  snapshotTotals,
+} from '../src/lib/share.js'
 
 let fail = 0
 const check = (label, got, want) => {
@@ -14,8 +20,10 @@ const seat = (id, amounts, cashOut = null) => ({
 })
 
 const people = {
-  a: { name: 'Alec', color: '#D6473F' },
-  b: { name: 'Sam K.', color: '#4A7FD1' },
+  // Leading/trailing space on the handle is what a real roster looks like after
+  // someone types one on a phone.
+  a: { name: 'Alec', color: '#D6473F', venmo: ' alec-s ', cashapp: 'alecs' },
+  b: { name: 'Sam K.', color: '#4A7FD1', venmo: 'sam-k' },
   c: { name: 'Ana Sofía Ruiz-Hernández', color: '#3F9E62' },
 }
 const player = (id) => people[id]
@@ -53,6 +61,50 @@ check('payments carried as indices', s2.pay, [[1, 0, 2000], [2, 0, 2000]])
 check('cash-outs carried', s2.p.map((r) => r[4]), [8000, 0, 2000])
 check('counted total', snapshotTotals(s2).counted, 10000)
 check('all counted flag', snapshotTotals(s2).allCounted, true)
+
+// --- handles -----------------------------------------------------------------
+//
+// A viewer settles their own row from the link, so the page needs the handle of
+// whoever is OWED. Nobody else's travels: a payer's handle can never be tapped,
+// and this payload goes into a group chat.
+
+check('only the people who are owed carry a handle', Object.keys(s2.h), ['0'])
+check('the recipient handle is trimmed', s2.h['0'], ['alec-s', 'alecs'])
+check('a payer handle never travels', JSON.stringify(s2).includes('sam-k'), false)
+check('handles read back by seat index', snapshotHandles(s2, 0), {
+  venmo: 'alec-s',
+  cashapp: 'alecs',
+})
+check('a seat with no handle reads as nulls', snapshotHandles(s2, 2), {
+  venmo: null,
+  cashapp: null,
+})
+
+// A live game has no payments, so there is nothing to pay and no reason to
+// publish anyone's handle.
+check('a running game carries no handles', snap.h, undefined)
+
+// Everyone owed is handle-less: the key is left off entirely rather than
+// shipped empty, so the page can tell "no buttons" from "no data".
+const noHandles = {
+  ...settled,
+  payments: [{ from: 'a', to: 'c', amount: 2000 }],
+}
+check('nobody owed with a handle means no key',
+  buildSnapshot(noHandles, player).h, undefined)
+
+// Backward compatibility is the whole reason handles are an optional key rather
+// than a version bump: links sent before this existed are still in group chats.
+const v1 = { v: 1, t: 1, b: 2000, ph: 'settle', p: [['Jo', '#fff', 2000, 1, 4000]], pay: [] }
+check('a link with no handles still decodes', decodeSnapshot(encodeSnapshot(v1)) !== null, true)
+check('and asks for a handle without throwing', snapshotHandles(v1, 0), {
+  venmo: null,
+  cashapp: null,
+})
+
+const withHandles = encodeSnapshot(buildSnapshot(settled, player))
+check('handles keep the payload link-sized', withHandles.length < 1200, true)
+console.log(`   -> ${withHandles.length} chars for 3 players + handles`)
 
 // Garbage in, null out — never a crash on a mangled link.
 check('rejects nonsense', decodeSnapshot('not-base64!!'), null)

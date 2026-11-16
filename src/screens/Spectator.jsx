@@ -1,5 +1,6 @@
 import { fmt, fmtSigned } from '../lib/money'
-import { decodeSnapshot, snapshotTotals } from '../lib/share'
+import { decodeSnapshot, snapshotHandles, snapshotTotals } from '../lib/share'
+import { cashAppLink, venmoLink } from '../lib/payments'
 import { Avatar, Empty } from '../components/UI'
 
 const when = (t) =>
@@ -40,6 +41,12 @@ export function Spectator({ encoded }) {
     net: outCents == null ? null : outCents - inCents,
   }))
   const ranked = settled && allCounted ? [...players].sort((a, b) => b.net - a.net) : players
+  // Whether to explain the buttons at all. A link made before handles were
+  // carried, or by a host who has saved none, shows the same rows it always did.
+  const anyLinks = !!snap.pay?.some(([, to]) => {
+    const { venmo, cashapp } = snapshotHandles(snap, to)
+    return venmo || cashapp
+  })
 
   return (
     <div className="app">
@@ -64,19 +71,60 @@ export function Spectator({ encoded }) {
         {settled && snap.pay?.length > 0 && (
           <>
             <div className="sec"><span>Who pays who</span></div>
-            {snap.pay.map(([from, to, amount], i) => (
-              <div className="pay" key={i}>
-                <div className="line">
-                  <Avatar player={players[from].player} size={30} />
-                  <div className="names">
-                    <b>{players[from].player.name}</b> <em>pays</em>{' '}
-                    <b>{players[to].player.name}</b>
-                  </div>
-                  <Avatar player={players[to].player} size={30} />
-                  <div className="big num">{fmt(amount)}</div>
-                </div>
+            {/* Every viewer of this link is a different person and the page
+                cannot know which one, so unlike the app's own settle screen it
+                never guesses. The direction is fixed by the row instead: a
+                button always pays the person on the right, which is correct for
+                whoever is meant to tap it. So each one is labelled with the
+                name of the one person who should. */}
+            {anyLinks && (
+              <div className="meta" style={{ margin: '0 2px 12px', lineHeight: 1.6 }}>
+                Find your name and pay from your own phone. The amount is filled in
+                for you — nothing moves until you confirm it in your app.
               </div>
-            ))}
+            )}
+            {snap.pay.map(([from, to, amount], i) => {
+              const payer = players[from].player.name
+              const payee = players[to].player.name
+              const { venmo, cashapp } = snapshotHandles(snap, to)
+              const v = venmoLink(venmo, amount, 'Poker night')
+              const c = cashAppLink(cashapp, amount)
+              return (
+                <div className="pay" key={i}>
+                  <div className="line">
+                    <Avatar player={players[from].player} size={30} />
+                    <div className="names">
+                      <b>{payer}</b> <em>pays</em> <b>{payee}</b>
+                    </div>
+                    <Avatar player={players[to].player} size={30} />
+                    <div className="big num">{fmt(amount)}</div>
+                  </div>
+                  {/* Pay only. A request link acts as whoever opens it too, and
+                      on a page the whole table can see that is a button for
+                      billing someone else's debt to your own account. */}
+                  {(v || c) && (
+                    <>
+                      {/* The name sits above the buttons rather than inside
+                          them: it has to be said, but saying it twice wrapped
+                          both labels onto two lines at phone width. */}
+                      <div className="whoami">If you’re {payer}</div>
+                      <div className="acts">
+                        {v && (
+                          <a className="act" href={v} target="_blank" rel="noreferrer">
+                            Venmo
+                          </a>
+                        )}
+                        {c && (
+                          <a className="act" href={c} target="_blank" rel="noreferrer">
+                            Cash App
+                          </a>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )
+            })}
           </>
         )}
 

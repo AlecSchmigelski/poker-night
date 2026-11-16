@@ -29,8 +29,36 @@ export function buildSnapshot(game, player) {
   if (game.phase !== 'playing' && game.payments?.length) {
     const index = Object.fromEntries(game.seats.map((s, i) => [s.playerId, i]))
     snap.pay = game.payments.map((x) => [index[x.from], index[x.to], x.amount])
+
+    // Handles ride along so a viewer can settle their own row from the link
+    // instead of waiting for the host to chase them. Only for the people who
+    // are OWED money: they are the only handles any button can need, it keeps
+    // the payload short, and it means nobody's handle travels to the group
+    // chat unless money is actually moving towards them.
+    //
+    // Keyed by seat index, same indices `pay` uses. Optional on purpose — see
+    // the version note below.
+    const owed = new Set(snap.pay.map(([, to]) => to))
+    const handles = {}
+    for (const i of owed) {
+      const p = player(game.seats[i].playerId)
+      const venmo = (p.venmo || '').trim()
+      const cashapp = (p.cashapp || '').trim()
+      if (venmo || cashapp) handles[i] = [venmo, cashapp]
+    }
+    if (Object.keys(handles).length) snap.h = handles
   }
   return snap
+}
+
+// Handles are added as an OPTIONAL key rather than a new VERSION, because
+// decodeSnapshot rejects anything whose version it does not recognise — a bump
+// would turn every link already sitting in a group chat into "this link didn't
+// open". A link made before this existed simply has no handles and renders
+// without buttons, and an older deployed copy of the app ignores the key.
+export function snapshotHandles(snap, index) {
+  const [venmo, cashapp] = snap.h?.[index] || []
+  return { venmo: venmo || null, cashapp: cashapp || null }
 }
 
 // base64url of UTF-8 JSON. btoa is Latin-1 only, so the bytes go through
