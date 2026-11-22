@@ -87,9 +87,17 @@ export function PlayerDetail({ playerId, from, onBack, onOpenNight }) {
               {attendance(s)}
             </div>
 
-            <div className="report-label">Recent nights</div>
+            {/* Every night, not the last three. This is the group's record of
+                someone and the old nights are the half worth arguing about —
+                a three-row window meant the page could not answer "how did
+                that run in March actually go". The list is newest first and
+                the page scrolls; there is no cap. */}
+            <div className="report-label">
+              <span>Every night</span>
+              <span className="num">{s.nights} played</span>
+            </div>
             <div className="nightlist">
-              {[...s.sessions].reverse().slice(0, 3).map((n) => (
+              {[...s.sessions].reverse().map((n) => (
                 <button
                   className="nightrow"
                   key={n.gameId}
