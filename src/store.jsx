@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useReducer } from 'react'
 import { uid } from './lib/id'
 import { EMPTY, sanitise } from './lib/persist'
-import { minimizePayments, nets } from './lib/settle'
+import { bankPayments, minimizePayments, nets } from './lib/settle'
 import { withUndo } from './lib/undo'
 import { emptySeat, openingSeats } from './lib/seats'
 
@@ -23,6 +23,25 @@ function load() {
   }
 }
 
+// The night's settlement, and the one place that decides its shape. The host
+// banks it when the phone's owner is at the table; without that we fall back to
+// the fewest possible transfers between players, because there is nobody to
+// route through.
+//
+// `before` carries the cleared marks across a recompute: a debt that survives
+// unchanged keeps its tick, and anything whose number moved comes back unpaid.
+function settlement(game, hostId, before = []) {
+  const list = nets(game)
+  const plan = bankPayments(list, hostId) ?? minimizePayments(list)
+  return plan.map((p) => ({
+    ...p,
+    id: uid(),
+    paid: before.some(
+      (o) => o.paid && o.from === p.from && o.to === p.to && o.amount === p.amount,
+    ),
+  }))
+}
+
 function reducer(state, action) {
   switch (action.type) {
     case 'ADD_PLAYER': {
@@ -37,8 +56,19 @@ function reducer(state, action) {
       return { ...state, players: [...state.players, player] }
     }
 
-    case 'SET_ME':
-      return { ...state, meId: action.id }
+    case 'SET_ME': {
+      const next = { ...state, meId: action.id }
+      // The whole settlement runs through whoever is holding the phone, so
+      // saying who that is re-routes the night. Picking again after a mis-tap
+      // re-routes it back.
+      if (state.game?.phase === 'settle') {
+        next.game = {
+          ...state.game,
+          payments: settlement(state.game, action.id, state.game.payments),
+        }
+      }
+      return next
+    }
 
     case 'UPDATE_PLAYER':
       return {
@@ -172,11 +202,9 @@ function reducer(state, action) {
     case 'SET_PHASE': {
       const game = { ...state.game, phase: action.phase }
       if (action.phase === 'settle') {
-        game.payments = minimizePayments(nets(game)).map((p) => ({
-          ...p,
-          id: uid(),
-          paid: false,
-        }))
+        // Stepping back to the stacks and forward again must not lose the ticks
+        // the host has already made against debts that did not change.
+        game.payments = settlement(game, state.meId, state.game.payments)
       }
       return { ...state, game }
     }
@@ -248,14 +276,7 @@ function reducer(state, action) {
         const edited = { ...g, seats, editedAt: Date.now() }
         // The stored settlement described the old numbers, so it is recomputed.
         // A cleared mark only survives where the identical debt survives.
-        const before = g.payments ?? []
-        edited.payments = minimizePayments(nets(edited)).map((p) => ({
-          ...p,
-          id: uid(),
-          paid: before.some(
-            (o) => o.paid && o.from === p.from && o.to === p.to && o.amount === p.amount,
-          ),
-        }))
+        edited.payments = settlement(edited, state.meId, g.payments ?? [])
         return edited
       })
       return { ...state, history }

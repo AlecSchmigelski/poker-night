@@ -49,6 +49,36 @@ export function minimizePayments(netList) {
   return payments
 }
 
+// The host banks the night: everyone who lost pays them, and they pay everyone
+// who won. That is more transfers than minimizePayments — one per player rather
+// than the minimum — but every one of them is the host's, which is the point.
+// One person chases the money and everybody else has exactly one thing to do,
+// with somebody they already know, for a number they can check against their
+// own stack.
+//
+// It balances at the host's own net without a special case: they collect every
+// loss and cover every win, so what sticks to them is the difference, which is
+// theirs. Their own row is skipped because they are the counterparty to all of
+// it — a payment from the host to the host is not a thing.
+//
+// Returns null when nobody has said which seat is holding the phone, because
+// there is no bank to route through and guessing one would put a stranger's
+// name on every row.
+export function bankPayments(netList, hostId) {
+  if (!hostId || !netList.some((n) => n.playerId === hostId)) return null
+
+  // Collections first. The host is better off holding the money before they
+  // start handing it out, and this is the order they will work down the list.
+  const collect = []
+  const send = []
+  for (const n of netList) {
+    if (n.playerId === hostId || n.net === 0) continue
+    if (n.net < 0) collect.push({ from: n.playerId, to: hostId, amount: -n.net })
+    else send.push({ from: hostId, to: n.playerId, amount: n.net })
+  }
+  return [...collect, ...send]
+}
+
 // Chips physically still on the table: everything bought in, minus anything a
 // player already walked out with. A seat with a cashOut during play is someone
 // who left early — the settle maths needs no special case, because their number

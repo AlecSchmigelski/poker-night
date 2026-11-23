@@ -17,6 +17,13 @@ export function Settle({ onFinished }) {
   const [sharing, setSharing] = useState(false)
   const [pickingMe, setPickingMe] = useState(false)
   const me = state.meId
+  // Every row is the host's row once the night is banked through them, so the
+  // screen stops being a list of other people's business and becomes a list of
+  // things to do.
+  const banked = me != null && game.payments.length > 0
+    && game.payments.every((p) => p.from === me || p.to === me)
+  const toCollect = game.payments.filter((p) => p.to === me)
+  const toSend = game.payments.filter((p) => p.from === me)
 
   return (
     <>
@@ -33,8 +40,22 @@ export function Settle({ onFinished }) {
         ) : (
           <>
             <div style={{ fontSize: 14, color: 'var(--smoke)', margin: '0 2px 12px' }}>
-              {game.payments.length} payment{game.payments.length === 1 ? '' : 's'} settle all{' '}
-              {game.seats.length} players.
+              {banked ? (
+                <>
+                  {[
+                    toCollect.length && `${toCollect.length} to collect`,
+                    toSend.length && `${toSend.length} to send`,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                  . Everything runs through you.
+                </>
+              ) : (
+                <>
+                  {game.payments.length} payment{game.payments.length === 1 ? '' : 's'} settle
+                  all {game.seats.length} players.
+                </>
+              )}
             </div>
 
             {/* Asked once, and only here, because this is the only screen whose
@@ -43,8 +64,9 @@ export function Settle({ onFinished }) {
               <div className="mepick">
                 <div className="nm sm">Which one is you?</div>
                 <div className="meta">
-                  Venmo opens as whoever taps it, so the buttons only appear on your
-                  own two rows.
+                  The night runs through you: everyone who lost pays you, and you pay
+                  everyone who won. Until you say which seat is yours it stays as the
+                  fewest transfers between players, with no links to tap.
                 </div>
                 <div className="list" style={{ marginTop: 10 }}>
                   {ranked.map((n) => {
@@ -71,18 +93,18 @@ export function Settle({ onFinished }) {
 
             {me != null && !pickingMe && (
               <div className="meta" style={{ margin: '0 2px 12px' }}>
-                Paying as <b>{player(me).name}</b>{' '}
+                Banking tonight as <b>{player(me).name}</b>{' '}
                 <button className="lnk" onClick={() => setPickingMe(true)}>Not you?</button>
               </div>
             )}
             {game.payments.map((p) => {
               const from = player(p.from)
               const to = player(p.to)
-              // A deep link acts as whoever taps it, so the only safe rows to
-              // offer one on are the two this phone's owner is part of. On
-              // everyone else's row the buttons used to be live and pointed
-              // the wrong way: tapping Venmo on "Sam pays Jo" opened YOUR
-              // Venmo paying Jo, settling Sam's debt out of your pocket.
+              // A deep link acts as whoever taps it, so a button is only ever
+              // safe on a row this phone's owner is part of. Banked through
+              // them that is every row — one request for each person who owes,
+              // one payment for each person owed. Without a host named it is
+              // none of them, and the rows are read-only until one is.
               const iPay = me != null && p.from === me
               const iCollect = me != null && p.to === me
               const venmo = iPay ? venmoLink(to.venmo, p.amount, 'Poker night') : null

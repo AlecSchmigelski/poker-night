@@ -1,4 +1,10 @@
-import { nets, potTotal, countedTotal, minimizePayments } from '../src/lib/settle.js'
+import {
+  bankPayments,
+  countedTotal,
+  minimizePayments,
+  nets,
+  potTotal,
+} from '../src/lib/settle.js'
 import { fmt, fmtSigned, toCents, toInput } from '../src/lib/money.js'
 
 const seat = (id, buyIns, cashOut) => ({
@@ -86,6 +92,66 @@ for (const p of pay4) {
   cleared[p.to] = (cleared[p.to] || 0) + p.amount
 }
 check('odd cents: settlement clears every net', n4.every(x => (cleared[x.playerId] || 0) === x.net), true)
+
+// --- the host banks it -------------------------------------------------------
+//
+// Everyone who lost pays the host, the host pays everyone who won. More
+// transfers than the minimum, but all of them the host's, so one person chases
+// the money and nobody else has to work out who to find.
+
+// alec +$40, sam -$20, jo +$20, martin -$20, will -$20 (sums to zero)
+const gb = { seats: [
+  seat('alec', [2000, 2000], 8000),
+  seat('sam', [2000], 0),
+  seat('jo', [2000], 4000),
+  seat('martin', [2000], 0),
+  seat('will', [2000], 0),
+]}
+const nb = nets(gb)
+check('the fixture balances', countedTotal(gb), potTotal(gb))
+
+const bank = bankPayments(nb, 'alec')
+check('one payment per player, minus the host', bank.length, 4)
+check('every payment touches the host',
+  bank.every((p) => p.from === 'alec' || p.to === 'alec'), true)
+check('the host never pays themselves',
+  bank.some((p) => p.from === p.to), false)
+
+// Collections first: the host holds the money before handing any of it out.
+check('money in before money out',
+  bank.map((p) => (p.to === 'alec' ? 'in' : 'out')),
+  ['in', 'in', 'in', 'out'])
+
+// The whole point: it has to clear every net exactly, same as the minimised
+// version, or someone is out of pocket.
+const viaHost = {}
+for (const p of bank) {
+  viaHost[p.from] = (viaHost[p.from] || 0) - p.amount
+  viaHost[p.to] = (viaHost[p.to] || 0) + p.amount
+}
+check('banking clears every net', nb.every((x) => (viaHost[x.playerId] || 0) === x.net), true)
+check('and the host comes out at their own net', viaHost.alec, 4000)
+
+// A host who lost still banks it — they collect from the other losers and
+// cover every winner, and the difference that sticks to them is their own.
+const bankLoser = bankPayments(nb, 'sam')
+const asSam = {}
+for (const p of bankLoser) {
+  asSam[p.from] = (asSam[p.from] || 0) - p.amount
+  asSam[p.to] = (asSam[p.to] || 0) + p.amount
+}
+check('a losing host still clears every net',
+  nb.every((x) => (asSam[x.playerId] || 0) === x.net), true)
+check('and is down their own loss', asSam.sam, -2000)
+
+// Nobody owes nobody. A $0 net is not a payment of zero.
+const gz = { seats: [seat('alec', [2000], 2000), seat('sam', [2000], 2000)] }
+check('an even night moves nothing', bankPayments(nets(gz), 'alec'), [])
+
+// Without a named host there is no bank to route through, and guessing one
+// would put a stranger's name on every row. The caller falls back to minimising.
+check('no host means no plan', bankPayments(nb, null), null)
+check('a host who is not at the table means no plan', bankPayments(nb, 'ghost'), null)
 
 console.log(fail ? `\n${fail} FAILED` : '\nAll passed')
 process.exit(fail ? 1 : 0)

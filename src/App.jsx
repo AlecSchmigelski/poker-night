@@ -104,7 +104,18 @@ export default function App() {
     right = ['On the table', fmt(potTotal(game))]
     body = <CashOut />
   } else {
-    title = ['Settle up', game.payments.length ? 'Fewest possible payments' : 'Nothing to move']
+    const banked =
+      state.meId != null &&
+      game.payments.length > 0 &&
+      game.payments.every((p) => p.from === state.meId || p.to === state.meId)
+    title = [
+      'Settle up',
+      !game.payments.length
+        ? 'Nothing to move'
+        : banked
+          ? 'Everything through you'
+          : 'Fewest possible payments',
+    ]
     right = ['Payments', String(game.payments.length)]
     body = <Settle />
   }
