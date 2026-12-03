@@ -70,13 +70,73 @@ export function encodeSnapshot(snap) {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
+// Everything below here is reached from a URL somebody else sent, so none of it
+// is trusted. Decoding used to check the version and that `p` was an array, and
+// the screen trusted the rest — a payment row pointing past the end of the
+// table threw mid-render, which is a far worse failure than it sounds: the
+// error screen blames the viewer's saved data and offers to delete it, so a
+// mangled link talked people into wiping a roster that was never the problem.
+//
+// A payload that does not describe a table is not a table. Rejecting it here
+// puts it on the "this link didn't open" path, which is both true and harmless.
+const num = (x) => typeof x === 'number' && Number.isFinite(x)
+const index = (x, count) => Number.isInteger(x) && x >= 0 && x < count
+
+// [name, colour, bought in, buy-in count, cashed out or null]
+function validSeat(row) {
+  return (
+    Array.isArray(row) &&
+    row.length >= 5 &&
+    typeof row[0] === 'string' &&
+    typeof row[1] === 'string' &&
+    num(row[2]) &&
+    num(row[3]) &&
+    (row[4] === null || num(row[4]))
+  )
+}
+
+// [payer, payee, amount], the first two being seats in this same snapshot.
+function validPayment(row, seats) {
+  return (
+    Array.isArray(row) &&
+    row.length >= 3 &&
+    index(row[0], seats) &&
+    index(row[1], seats) &&
+    num(row[2])
+  )
+}
+
+// { seatIndex: [venmo, cashapp] }, optional, and absent in every link made
+// before handles existed.
+function validHandles(h, seats) {
+  if (h === undefined) return true
+  if (!h || typeof h !== 'object' || Array.isArray(h)) return false
+  return Object.entries(h).every(
+    ([key, pair]) =>
+      index(Number(key), seats) &&
+      Array.isArray(pair) &&
+      pair.length >= 2 &&
+      typeof pair[0] === 'string' &&
+      typeof pair[1] === 'string',
+  )
+}
+
 export function decodeSnapshot(encoded) {
   try {
     const padded = encoded.replace(/-/g, '+').replace(/_/g, '/')
     const binary = atob(padded + '='.repeat((4 - (padded.length % 4)) % 4))
     const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0))
     const snap = JSON.parse(new TextDecoder().decode(bytes))
-    if (snap?.v !== VERSION || !Array.isArray(snap.p)) return null
+
+    if (snap?.v !== VERSION) return null
+    if (!num(snap.t) || !num(snap.b) || typeof snap.ph !== 'string') return null
+    if (!Array.isArray(snap.p) || !snap.p.every(validSeat)) return null
+    if (snap.pay !== undefined) {
+      if (!Array.isArray(snap.pay)) return null
+      if (!snap.pay.every((row) => validPayment(row, snap.p.length))) return null
+    }
+    if (!validHandles(snap.h, snap.p.length)) return null
+
     return snap
   } catch {
     return null

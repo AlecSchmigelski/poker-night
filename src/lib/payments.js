@@ -31,8 +31,14 @@ export function venmoRequestLink(handle, amountCents, note) {
   return link(handle, amountCents, note, 'charge')
 }
 
+// Cash App puts the tag in the PATH, so there is no URLSearchParams quietly
+// escaping it the way there is for the Venmo links above. A tag carrying a
+// space, a ? or a # rewrote the URL rather than sitting inside it, and from a
+// shared link the tag is somebody else's input. A cashtag is letters, digits
+// and underscores; anything else is not a cashtag and gets no button at all,
+// which beats a button that goes somewhere unintended.
 export function cashAppLink(tag, amountCents) {
   const user = String(tag || '').replace(/^\$/, '').trim()
-  if (!user) return null
+  if (!/^[A-Za-z0-9_]{1,20}$/.test(user)) return null
   return `https://cash.app/$${user}/${fromCents(amountCents)}`
 }

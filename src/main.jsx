@@ -22,7 +22,7 @@ setupNative()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <Boundary>
+    <Boundary shared={shared !== null}>
       {shared !== null ? (
         <Spectator encoded={shared} />
       ) : (

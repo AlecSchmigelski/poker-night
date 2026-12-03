@@ -106,6 +106,49 @@ const withHandles = encodeSnapshot(buildSnapshot(settled, player))
 check('handles keep the payload link-sized', withHandles.length < 1200, true)
 console.log(`   -> ${withHandles.length} chars for 3 players + handles`)
 
+// --- a link is somebody else's input ------------------------------------------
+//
+// The spectator screen renders whatever a link decodes to, and it is reached by
+// tapping a URL from a group chat. A payload that does not describe a table has
+// to be rejected HERE, because the screen that receives it cannot cope: a
+// payment row pointing past the end of the table used to throw mid-render, and
+// the error screen that caught it blamed the viewer's own saved data and
+// offered to delete it. A mangled link could talk somebody into wiping a roster
+// that had nothing to do with it.
+
+const bad = (label, payload) =>
+  check(label, decodeSnapshot(encodeSnapshot(payload)), null)
+
+const ok = { v: 1, t: 1, b: 2000, ph: 'settle', p: [['A', '#fff', 2000, 1, 3000],
+  ['B', '#fff', 2000, 1, 1000]], pay: [[1, 0, 1000]] }
+check('a well-formed payload still decodes', decodeSnapshot(encodeSnapshot(ok)) !== null, true)
+
+bad('payment index past the end of the table', { ...ok, pay: [[99, 0, 1000]] })
+bad('negative payment index', { ...ok, pay: [[-1, 0, 1000]] })
+bad('payment row is not a row', { ...ok, pay: [42] })
+bad('pay is not a list', { ...ok, pay: 'nope' })
+bad('a seat that is not a row', { ...ok, p: [{ name: 'x' }] })
+bad('a seat that is null', { ...ok, p: [null], pay: [] })
+bad('a name that is not text', { ...ok, p: [[{}, '#fff', 1, 1, 1]], pay: [] })
+bad('an amount that is text', { ...ok, pay: [[1, 0, '1000']] })
+bad('an amount that is null', { ...ok, pay: [[1, 0, null]] })
+bad('a handle index with no seat', { ...ok, h: { 77: ['a', 'b'] } })
+bad('handles that are not a map', { ...ok, h: [['a', 'b']] })
+bad('a handle pair that is not a pair', { ...ok, h: { 0: 'notapair' } })
+bad('a buy-in that is not a number', { ...ok, b: 'lots', pay: [] })
+
+// 1e999 parses as Infinity, which formats as "NaN" all the way down the screen.
+check('an infinite amount is rejected',
+  decodeSnapshot(encodeSnapshot(JSON.parse(
+    '{"v":1,"t":1,"b":2000,"ph":"settle","p":[["A","#fff",1,1,1]],"pay":[[0,0,1e999]]}'))),
+  null)
+
+// Mid-game links have no payments and no handles at all, and must keep working.
+check('a running table with no payments still decodes',
+  decodeSnapshot(encodeSnapshot(
+    { v: 1, t: 1, b: 2000, ph: 'playing', p: [['A', '#fff', 2000, 1, null]] })) !== null,
+  true)
+
 // Garbage in, null out — never a crash on a mangled link.
 check('rejects nonsense', decodeSnapshot('not-base64!!'), null)
 check('rejects empty', decodeSnapshot(''), null)
