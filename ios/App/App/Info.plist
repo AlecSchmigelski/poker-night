@@ -4,6 +4,11 @@
 <dict>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
+	<!-- The app makes no network calls and ships no cryptography of its own, so
+	     it is exempt. Declaring it here answers the export-compliance question
+	     once instead of on every single upload. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
   <key>CAPACITOR_DEBUG</key>
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleDevelopmentRegion</key>
@@ -49,15 +54,19 @@
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
 	<string>Main</string>
+	<!-- armv7 was Capacitor's template default and describes no device that can
+	     install this: the deployment target is iOS 16.2, which is arm64 only. -->
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
-		<string>armv7</string>
+		<string>arm64</string>
 	</array>
+	<!-- Portrait only on iPhone. The layout is a single 460px column with a
+	     docked primary action, and in landscape on a phone that button is cut in
+	     half by the tab bar - there is not enough height for both. iPad keeps
+	     every orientation, where there is room and the layout already adapts. -->
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>

@@ -1295,6 +1295,21 @@ input { -webkit-appearance: none; }
   .app { zoom: 1.35; }
 }
 
+/* A phone turned sideways is about 375px tall, and the header, a scrolling
+   list, a docked action and the tab bar do not all fit in that: the action was
+   the thing that lost, clipped in half behind the tabs. iOS is locked to
+   portrait now, but this same layout is a web app that can still be turned, so
+   the fixed chrome gets shorter and the list gives up the space instead. */
+@media (orientation: landscape) and (max-height: 500px) {
+  /* Both of these stay at or above the 44pt touch minimum: the height comes
+     out of padding and the button's own generous height, not out of anything
+     a thumb has to hit. */
+  .tabs { height: calc(44px + var(--safe-b)); }
+  .dock { padding-top: 6px; }
+  .dock-inner { padding: 0 18px 8px; }
+  .dock .btn { min-height: 46px; padding-top: 12px; padding-bottom: 12px; }
+}
+
 @media (orientation: landscape) and (min-width: 900px) and (min-height: 500px) {
   /* Landscape is shorter than a phone once scaled, so a gentler step, and the
      seat list goes two-up rather than scrolling. */
