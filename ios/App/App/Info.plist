@@ -60,21 +60,36 @@
 	<array>
 		<string>arm64</string>
 	</array>
-	<!-- Portrait only on iPhone. The layout is a single 460px column with a
-	     docked primary action, and in landscape on a phone that button is cut in
-	     half by the tab bar - there is not enough height for both. iPad keeps
-	     every orientation, where there is room and the layout already adapts. -->
+	<!-- Each device gets the one orientation its layout was actually designed
+	     for, rather than four that half work.
+
+	     iPhone is portrait. The layout is a single 460px column with a docked
+	     primary action, and turned sideways on a phone that button is cut in
+	     half by the tab bar - there is not enough height for both.
+
+	     iPad is landscape, because that is where the real tablet layout lives:
+	     the seat list goes two-up and the roster moves into a second panel
+	     beside it, so the host works the left while the table reads the right.
+	     An iPad at a poker table sits flat and is read by everyone, which is a
+	     landscape object. In portrait none of that appears - it is the phone
+	     column scaled up, with the bottom half of a 13" screen left empty. -->
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
-		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<!-- Required for the iPad landscape lock above to be honoured. An iPad app
+	     that opts into Split View and Slide Over has to accept every orientation,
+	     so iPadOS ignores UISupportedInterfaceOrientations~ipad unless the app
+	     also says it wants the whole screen. Pit Boss is a single-window tool
+	     that a table looks at together, so giving up multitasking costs it
+	     nothing and is what makes the two-panel layout the only one shipped. -->
+	<key>UIRequiresFullScreen</key>
+	<true/>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 </dict>
