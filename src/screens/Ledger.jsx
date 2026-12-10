@@ -5,9 +5,12 @@ import { nets, potTotal } from '../lib/settle'
 import { Avatar, Dock, Empty } from '../components/UI'
 import { Backup } from './Backup'
 
-export function Ledger({ onOpen, onOpenPlayer }) {
+export function Ledger({ onOpen, onOpenPlayer, side }) {
   const { state, player } = useStore()
   const [view, setView] = useState('standings')
+  // Beside the panel there is no toggle: standings stay here, where the rows
+  // are full width and still open a player, and the nights sit in the panel.
+  const showing = side ? 'standings' : view
   const [backup, setBackup] = useState(false)
 
   if (state.history.length === 0) {
@@ -54,7 +57,7 @@ export function Ledger({ onOpen, onOpenPlayer }) {
       <div className="scroll">
         {/* Rank numerals were what made this a podium. Sorted rows with signed
             money carry the same order without the ceremony. */}
-        <div className="segwrap" role="tablist">
+        {!side && <div className="segwrap" role="tablist">
           {[['standings', 'Standings'], ['nights', 'Nights']].map(([id, label]) => (
             <button
               key={id}
@@ -67,9 +70,9 @@ export function Ledger({ onOpen, onOpenPlayer }) {
               {label}
             </button>
           ))}
-        </div>
+        </div>}
 
-        {view === 'standings' ? (
+        {showing === 'standings' ? (
           <div className="list">
             {standings.map(([id, t]) => (
               <button key={id} className="row" onClick={() => onOpenPlayer(id)}>

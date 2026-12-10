@@ -12,7 +12,7 @@ function elapsed(since, now) {
   return `${Math.floor(mins / 60)}h ${mins % 60}m`
 }
 
-export function Home({ onGo, onOpenNight }) {
+export function Home({ onGo, onOpenNight, side }) {
   const { state, dispatch, player } = useStore()
   const game = state.game
   const owed = outstanding(state.history)
@@ -65,7 +65,9 @@ export function Home({ onGo, onOpenNight }) {
           </>
         )}
 
-        {table.length > 0 && (
+        {/* Beside the panel this is the same standings twice, and the panel's
+            copy is the complete one rather than a top five. */}
+        {table.length > 0 && !side && (
           <>
             <div className="sec">
               <span>All time</span>

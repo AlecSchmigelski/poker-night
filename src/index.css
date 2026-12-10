@@ -1338,6 +1338,13 @@ input { -webkit-appearance: none; }
   .app.with-side .tabs { grid-column: 1 / -1; grid-row: 2; }
 }
 
+/* A 13" iPad has room the 920px frame was leaving as bare felt on both sides.
+   The panel takes a fixed share of it and the operating column gets the rest,
+   which is where the seat grid and the money rows actually want it. */
+@media (orientation: landscape) and (min-width: 1150px) and (min-height: 500px) {
+  .app.with-side { max-width: 1120px; grid-template-columns: 1fr 360px; }
+}
+
 /* ---------- landscape side panel ---------- */
 
 .side { display: none; }
@@ -1355,3 +1362,20 @@ input { -webkit-appearance: none; }
   border-bottom: 1px solid #241E1B;
 }
 .siderow:last-child { border-bottom: none; }
+
+/* Night rows open a recap, so they are buttons. The ledger hands its list to
+   the panel on a tablet and that must not cost the way into a night. */
+button.siderow.tap {
+  width: 100%;
+  background: none;
+  border: none;
+  border-bottom: 1px solid #241E1B;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+button.siderow.tap:last-child { border-bottom: none; }
+button.siderow.tap:active { background: var(--rail); }
+button.siderow.tap .amt { font-weight: 580; }

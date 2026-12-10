@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from './store'
+import { useWide } from './lib/layout'
 import { fmt } from './lib/money'
 import { countedTotal, inPlay, potTotal } from './lib/settle'
 import { Home } from './screens/Home'
@@ -45,6 +46,14 @@ export default function App() {
   }
   const openPlayer = (playerId) => setPerson({ playerId, from: tab === 'players' ? 'Players' : 'Ledger' })
 
+  // In landscape the shell is two columns on every surface, drill-downs
+  // included, so the frame never jumps as you move around. TableSide decides
+  // what the second column says; the shell only decides that there is one.
+  // The single exception is an app with nobody saved, where there is nothing
+  // to put in it.
+  const surface = person ? 'person' : reportGame ? 'report' : tab
+  const withSide = useWide() && hasSide(state)
+
   // The header is the one persistent thing across the three game phases. The
   // content swaps underneath it; there is no page transition.
   let title = ['New game', 'Pick a buy-in and who is playing']
@@ -76,14 +85,14 @@ export default function App() {
     body = <NightReport game={reportGame} onDeleted={() => setReport(null)} />
   } else if (tab === 'home') {
     title = ['Pit Boss', game ? 'A game is running' : homeHint(state)]
-    body = <Home onGo={openTab} onOpenNight={openNight} />
+    body = <Home onGo={openTab} onOpenNight={openNight} side={withSide} />
   } else if (tab === 'players') {
     const missing = state.players.filter((p) => !p.venmo && !p.cashapp).length
     title = ['Players', missing ? 'Handles make settling one tap' : 'Roster and groups']
     body = <Players onOpenPlayer={openPlayer} />
   } else if (tab === 'ledger') {
     title = ['Ledger', ledgerHint(state.history)]
-    body = <Ledger onOpen={openNight} onOpenPlayer={openPlayer} />
+    body = <Ledger onOpen={openNight} onOpenPlayer={openPlayer} side={withSide} />
   } else if (!game) {
     body = <NewGame />
   } else if (game.phase === 'playing') {
@@ -134,11 +143,6 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live?.potCents, live?.boughtInCents, live?.players, live?.stillIn, live?.bombPotAt, game?.id, game?.phase])
 
-  // The side panel belongs to the game surface. On the other tabs it would only
-  // repeat what is already on screen, and it has no place over a night report
-  // or a player screen. It does not require a live game: TableSide decides what
-  // it has to say, and before a game starts that is the roster's record.
-  const withSide = tab === 'game' && !person && !reportGame && hasSide(state)
 
   return (
     <div className={`app${withSide ? ' with-side' : ''}`}>
@@ -170,7 +174,7 @@ export default function App() {
         </div>
       </div>
 
-      {withSide && <TableSide />}
+      {withSide && <TableSide surface={surface} onOpenNight={openNight} />}
 
       <nav className="tabs">
         {TABS.map(([id, label]) => (
