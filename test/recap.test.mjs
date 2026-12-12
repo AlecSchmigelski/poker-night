@@ -1,4 +1,4 @@
-import { renderRecapCanvas } from '../src/lib/recap.js'
+import { renderRecapCanvas, renderStandingsCanvas } from '../src/lib/recap.js'
 
 let fail = 0
 const check = (label, got, want) => {
@@ -104,6 +104,69 @@ check('height grows one compact row at a time', render(15).height - render(14).h
 check('roomy rows carry in/out', render(8).drawn.some((t) => t.startsWith('in $')), true)
 check('compact rows drop in/out', render(9).drawn.some((t) => t.startsWith('in $')), false)
 check('compact still carries every net', render(9).drawn.filter((t) => /^[+-]?\$/.test(t)).length >= 9, true)
+
+// --- the standings card -----------------------------------------------------
+
+// Its own card, drawn from rows rather than a game, so what the Ledger was
+// showing - group filter included - is what gets sent.
+function standings(n, opts = {}) {
+  const rows = Array.from({ length: n }, (_, i) => ({
+    playerId: `p${i}`,
+    net: (n - i) * 1000 - 2000,
+    nights: i + 1,
+    inTotal: 5000,
+  }))
+  const player = (id) => ({ id, name: `Player${id.slice(1)}`, color: '#D6473F' })
+  return renderStandingsCanvas({
+    rows,
+    title: opts.title ?? 'All time',
+    meta: `${n} players · 9 nights · since September 2026`,
+    note: opts.note ?? null,
+    player,
+    makeCanvas: fakeCanvas,
+  })
+}
+
+const st = standings(4)
+// tracked() draws the kicker a letter at a time, so it is only whole again
+// once the strings are rejoined.
+check('standings draws its kicker', st.drawn.join('').includes('STANDINGS'), true)
+check('standings draws the title', st.drawn.includes('All time'), true)
+check('standings draws its meta line', st.drawn.some((t) => t.includes('4 players · 9 nights')), true)
+// Anchored on the digit: the stats block has a "Players" label that a bare
+// startsWith would count as a row.
+check('standings draws a row per player', st.drawn.filter((t) => /^Player\d/.test(t)).length, 4)
+check('standings ranks every row', ['1', '2', '3', '4'].every((r) => st.drawn.includes(r)), true)
+
+// Nobody gets dropped off the bottom, which is where the losers are.
+check('33 players all appear', standings(33).drawn.filter((t) => /^Player\d/.test(t)).length, 33)
+check('standings goes compact past 8', standings(9).height, 420 + 9 * 84 + 58 + 76)
+check('standings keeps roomy rows at 8', standings(8).height, 420 + 8 * 132 + 58 + 76)
+check('roomy standings rows carry the denominator', standings(8).drawn.some((t) => /night/.test(t)), true)
+
+// A filtered card has to say so on its face - it is the copy that leaves the
+// phone, and a group name over lifetime totals would otherwise mislead.
+const noted = standings(4, { title: 'College', note: 'Lifetime totals.' })
+check('a note is drawn when given', noted.drawn.includes('Lifetime totals.'), true)
+check('a note makes room for itself', noted.height - standings(4).height, 54)
+check('the group name becomes the title', noted.drawn.includes('College'), true)
+check('standings signs off', st.drawn.some((t) => t.includes('Pit Boss app')), true)
+
+// --- a big roster goes two-up instead of becoming a ribbon ------------------
+
+// 33 players in one column was a 3466px card. Nobody gets cut, so the card
+// grows sideways instead.
+check('14 stays one column', standings(14).width, 1080)
+check('15 goes two columns', standings(15).width, 1400)
+check('two columns halve the rows', standings(15).height, 420 + 8 * 84 + 58 + 76)
+check('odd fields put the spare row in the first column', standings(33).height, 420 + 17 * 84 + 58 + 76)
+check('33 players is well under the old single column', standings(33).height < 2200, true)
+check('two columns still draw everyone', standings(33).drawn.filter((t) => /^Player\d/.test(t)).length, 33)
+check('two columns still rank through to the end', standings(33).drawn.includes('33'), true)
+
+// The jump to two columns must not make the card taller than the last
+// single-column card it replaces.
+check('crossing to two columns shortens it', standings(15).height < standings(14).height, true)
 
 console.log(fail ? `\n${fail} failed` : '\nAll passed')
 process.exit(fail ? 1 : 0)

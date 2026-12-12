@@ -255,6 +255,187 @@ function clip(g, text, max) {
 }
 
 
+// The second card this module draws. The night recap answers "how did tonight
+// go"; this one answers "where does everybody stand", which is the argument
+// that actually runs between games.
+//
+// It takes rows rather than history so the card shows exactly what the Ledger
+// was showing when you tapped share - a group filter included. The screen
+// decides what is on it; this only draws it.
+//
+// Nobody is ever dropped. A roster that outgrows one column gets a second one
+// and a wider card, because the alternative - cutting the list - always cuts
+// from the bottom, and the bottom is the people who are down.
+const TWO_COL_ABOVE = 14
+const WIDE = 1400
+const GUTTER = 56
+
+export function renderStandingsCanvas({ rows, title, meta, note, player, makeCanvas }) {
+  const cols = rows.length > TWO_COL_ABOVE ? 2 : 1
+  const cardW = cols === 2 ? WIDE : W
+  const colW = (cardW - M * 2 - (cols - 1) * GUTTER) / cols
+  const perCol = Math.ceil(rows.length / cols)
+
+  // A second column is already a dense card, so its rows are always compact.
+  const compact = cols === 2 || rows.length > COMPACT_ABOVE
+  const rowH = compact ? ROW_COMPACT : ROW
+
+  const top = 420
+  const H = top + perCol * rowH + (note ? 54 : 0) + SIGNOFF_H + 76
+
+  let c
+  if (makeCanvas) {
+    c = makeCanvas(cardW, H)
+  } else {
+    c = document.createElement('canvas')
+    c.width = cardW
+    c.height = H
+  }
+  const g = c.getContext('2d')
+  const font = (size, weight = 400) =>
+    `${weight} ${size}px ui-sans-serif, -apple-system, "SF Pro Text", "Segoe UI", Inter, sans-serif`
+
+  g.fillStyle = '#141110'
+  g.fillRect(0, 0, cardW, H)
+
+  g.textBaseline = 'alphabetic'
+
+  // Where the recap card is a table under a lamp, this one is the book the
+  // results are written into. It earns that by what it leaves out: no lamp
+  // wash, no stat columns, and a header that gets out of the way so the
+  // standings are the card. The ruled rows and the brass on the podium are
+  // the only marks it makes, and they are enough to tell the two apart at
+  // thumbnail size.
+  g.fillStyle = '#E9A13B'
+  g.font = font(32, 640)
+  tracked(g, 'STANDINGS', M, 120, 9)
+
+  // The title is the headline, the same way the date is on a recap. It is a
+  // group name when the Ledger was filtered, so it shrinks to fit rather than
+  // truncating somebody's group.
+  g.fillStyle = '#F3ECE3'
+  let titleSize = 92
+  g.font = font(titleSize, 680)
+  while (g.measureText(title).width > cardW - M * 2 && titleSize > 52) {
+    titleSize -= 2
+    g.font = font(titleSize, 680)
+  }
+  g.fillText(title, M, 232)
+
+  // One quiet line instead of three big numbers. They were the same size as
+  // the names below them and read as part of the standings rather than as a
+  // caption on them.
+  g.fillStyle = '#A69890'
+  g.font = font(34, 520)
+  g.fillText(clip(g, meta, cardW - M * 2), M, 296)
+
+  g.strokeStyle = '#38302B'
+  g.lineWidth = 2
+  g.beginPath()
+  g.moveTo(M, 356)
+  g.lineTo(cardW - M, 356)
+  g.stroke()
+
+  const netSize = compact ? 48 : 62
+  const nameSize = compact ? 44 : 54
+  const r = compact ? 28 : 38
+
+  // The gutter rule is what stops two columns reading as one wide row.
+  if (cols === 2) {
+    const gx = M + colW + GUTTER / 2
+    g.strokeStyle = '#241E1B'
+    g.lineWidth = 2
+    g.beginPath()
+    g.moveTo(gx, top + 10)
+    g.lineTo(gx, top + perCol * rowH - 10)
+    g.stroke()
+  }
+
+  rows.forEach((row, i) => {
+    const p = player(row.playerId)
+    const col = Math.floor(i / perCol)
+    const idx = i % perCol
+    const x0 = M + col * (colW + GUTTER)
+    const right = x0 + colW
+    const y = top + rowH * idx + rowH / 2
+
+    // Ruled like a ledger page. The recap's rows float; these sit in a table.
+    if (idx < perCol - 1 && i < rows.length - 1) {
+      g.strokeStyle = '#201B19'
+      g.lineWidth = 2
+      g.beginPath()
+      g.moveTo(x0, y + rowH / 2)
+      g.lineTo(right, y + rowH / 2)
+      g.stroke()
+    }
+
+    // The podium is the only place brass appears below the masthead, and the
+    // top of the table is what a standings card is actually for.
+    g.fillStyle = i < 3 ? '#E9A13B' : '#A69890'
+    g.font = font(compact ? 28 : 32, i < 3 ? 680 : 500)
+    g.fillText(String(i + 1), x0, y + (compact ? 10 : 12))
+
+    const cx = x0 + (compact ? 46 : 58) + r
+    g.beginPath()
+    g.arc(cx, y, r, 0, Math.PI * 2)
+    g.fillStyle = p.color
+    g.fill()
+
+    g.fillStyle = '#14100E'
+    g.font = font(compact ? 24 : 30, 660)
+    g.textAlign = 'center'
+    g.fillText(initials(p.name), cx, y + (compact ? 9 : 11))
+    g.textAlign = 'left'
+
+    g.font = font(netSize, 680)
+    const netText = fmtSigned(row.net)
+    const netW = g.measureText(netText).width
+    const textX = cx + r + (compact ? 26 : 32)
+
+    g.fillStyle = '#F3ECE3'
+    g.font = font(nameSize, 580)
+    g.fillText(clip(g, p.name, right - textX - netW - 28), textX, compact ? y + 15 : y - 8)
+
+    // What a lifetime row gives up when it goes compact is the denominator.
+    // It matters here more than on a recap - a +$3,235 over three nights and
+    // the same number over thirty are not the same claim - so the nights also
+    // ride along in the stats block above, where the card always keeps them.
+    if (!compact) {
+      g.fillStyle = '#A69890'
+      g.font = font(34, 500)
+      g.fillText(
+        `${row.nights} night${row.nights === 1 ? '' : 's'} · ${fmt(row.inTotal)} in`,
+        textX,
+        y + 38,
+      )
+    }
+
+    g.fillStyle = row.net > 0 ? '#5DBE8C' : row.net < 0 ? '#E4695A' : '#A69890'
+    g.font = font(netSize, 680)
+    g.textAlign = 'right'
+    g.fillText(netText, right, y + (compact ? 17 : 20))
+    g.textAlign = 'left'
+  })
+
+  let fy = top + perCol * rowH + 62
+
+  // A filtered card says so on its face. The Ledger states it under the chips,
+  // but the card is the copy that leaves the phone, and "College" over a column
+  // of lifetime totals would otherwise read as college-only money.
+  if (note) {
+    g.fillStyle = '#A69890'
+    g.font = font(34, 520)
+    g.fillText(clip(g, note, cardW - M * 2), M, fy)
+    fy += 54
+  }
+
+  g.fillStyle = '#6E635C'
+  g.font = font(30, 500)
+  g.fillText(SIGNOFF, M, fy + 12)
+
+  return c
+}
+
 export function canvasToBlob(canvas) {
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
 }

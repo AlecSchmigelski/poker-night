@@ -4,6 +4,7 @@ import { fmt, fmtSigned } from '../lib/money'
 import { nets, potTotal } from '../lib/settle'
 import { Avatar, Dock, Empty } from '../components/UI'
 import { Backup } from './Backup'
+import { StandingsCard } from './StandingsCard'
 
 export function Ledger({ onOpen, onOpenPlayer, side }) {
   const { state, player } = useStore()
@@ -13,6 +14,7 @@ export function Ledger({ onOpen, onOpenPlayer, side }) {
   // are full width and still open a player, and the nights sit in the panel.
   const showing = side ? 'standings' : view
   const [backup, setBackup] = useState(false)
+  const [card, setCard] = useState(false)
 
   // Looked up each render rather than held in state, so deleting the selected
   // group over on the Players tab falls back to everyone instead of filtering
@@ -64,6 +66,27 @@ export function Ledger({ onOpen, onOpenPlayer, side }) {
   // which night "belonged" to which group, and nothing in the data says.
   const members = group && new Set(group.playerIds)
   const shown = members ? standings.filter(([id]) => members.has(id)) : standings
+
+  // The card is handed exactly what is on screen, filter included, so what you
+  // send is what you were looking at.
+  const oldest = state.history[state.history.length - 1]
+  // Nights these players actually sat at, not the size of the book. Filtered to
+  // four people, "9 nights" would have been the group's record by implication.
+  const attended = members
+    ? state.history.filter((g) => g.seats.some((s) => members.has(s.playerId))).length
+    : state.history.length
+  const cardProps = {
+    rows: shown.map(([id, t]) => ({ playerId: id, ...t })),
+    title: group ? group.name : 'All time',
+    meta: [
+      `${shown.length} player${shown.length === 1 ? '' : 's'}`,
+      `${attended} night${attended === 1 ? '' : 's'}`,
+      `since ${new Date(oldest.endedAt ?? oldest.startedAt).toLocaleDateString(undefined, {
+        month: 'long', year: 'numeric',
+      })}`,
+    ].join(' · '),
+    note: group ? 'Lifetime totals, not only nights this group played together.' : null,
+  }
 
   return (
     <>
@@ -180,12 +203,21 @@ export function Ledger({ onOpen, onOpenPlayer, side }) {
           </div>
         )}
 
+        {/* Only on standings, and only when there is a row to put on it. The
+            nights list already has its own card, one per night. */}
+        {showing === 'standings' && shown.length > 0 && (
+          <button className="ghostbtn" onClick={() => setCard(true)}>
+            Share the standings
+          </button>
+        )}
+
         <div className="subrow">
           <button className="lnk" onClick={() => setBackup(true)}>Back up or restore</button>
         </div>
       </div>
 
       {backup && <Backup onClose={() => setBackup(false)} />}
+      {card && <StandingsCard {...cardProps} onClose={() => setCard(false)} />}
     </>
   )
 }
