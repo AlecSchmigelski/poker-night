@@ -8,10 +8,16 @@ import { Backup } from './Backup'
 export function Ledger({ onOpen, onOpenPlayer, side }) {
   const { state, player } = useStore()
   const [view, setView] = useState('standings')
+  const [groupId, setGroupId] = useState(null)
   // Beside the panel there is no toggle: standings stay here, where the rows
   // are full width and still open a player, and the nights sit in the panel.
   const showing = side ? 'standings' : view
   const [backup, setBackup] = useState(false)
+
+  // Looked up each render rather than held in state, so deleting the selected
+  // group over on the Players tab falls back to everyone instead of filtering
+  // by something that no longer exists.
+  const group = state.groups.find((g) => g.id === groupId) ?? null
 
   if (state.history.length === 0) {
     return (
@@ -52,6 +58,13 @@ export function Ledger({ onOpen, onOpenPlayer, side }) {
   }
   const standings = Object.entries(totals).sort((a, b) => b[1].net - a[1].net)
 
+  // A group is a roster, not a tag on a night. Filtering therefore picks whose
+  // rows appear and leaves the money alone: every row still carries that
+  // player's whole record. Narrowing the nights as well would mean guessing
+  // which night "belonged" to which group, and nothing in the data says.
+  const members = group && new Set(group.playerIds)
+  const shown = members ? standings.filter(([id]) => members.has(id)) : standings
+
   return (
     <>
       <div className="scroll">
@@ -72,24 +85,65 @@ export function Ledger({ onOpen, onOpenPlayer, side }) {
           ))}
         </div>}
 
-        {showing === 'standings' ? (
-          <div className="list">
-            {standings.map(([id, t]) => (
-              <button key={id} className="row" onClick={() => onOpenPlayer(id)}>
-                <Avatar player={player(id)} size={30} />
-                <div className="who">
-                  <div className="nm">{player(id).name}</div>
-                  <div className="meta num">
-                    {t.nights} night{t.nights === 1 ? '' : 's'} · {fmt(t.inTotal)} in
-                  </div>
-                </div>
-                <div className={`amt num ${t.net > 0 ? 'up' : t.net < 0 ? 'down' : 'zero'}`}>
-                  {fmtSigned(t.net)}
-                </div>
-                <span className="chev" aria-hidden="true">›</span>
+        {/* Groups already read as chips on the Players tab, so they read as
+            chips here too. Only on standings: the nights list is the whole
+            table's record and a roster has nothing to say about it. */}
+        {state.groups.length > 0 && showing === 'standings' && (
+          <>
+            <div className="chips" style={{ marginBottom: 12 }}>
+              <button
+                className="chip sm"
+                data-on={!group}
+                aria-pressed={!group}
+                onClick={() => setGroupId(null)}
+              >
+                Everyone
               </button>
-            ))}
-          </div>
+              {state.groups.map((g) => (
+                <button
+                  key={g.id}
+                  className="chip sm"
+                  data-on={g.id === groupId}
+                  aria-pressed={g.id === groupId}
+                  onClick={() => setGroupId(g.id === groupId ? null : g.id)}
+                >
+                  {g.name} · {g.playerIds.length}
+                </button>
+              ))}
+            </div>
+            {group && shown.length > 0 && (
+              <div className="meta" style={{ margin: '-4px 0 14px' }}>
+                Each row is that player's whole record, not only the nights this
+                group played together.
+              </div>
+            )}
+          </>
+        )}
+
+        {showing === 'standings' ? (
+          shown.length === 0 ? (
+            <Empty title={group ? `Nobody in ${group.name} has played yet.` : 'No standings yet.'}>
+              Seat them on a night and they turn up here.
+            </Empty>
+          ) : (
+            <div className="list">
+              {shown.map(([id, t]) => (
+                <button key={id} className="row" onClick={() => onOpenPlayer(id)}>
+                  <Avatar player={player(id)} size={30} />
+                  <div className="who">
+                    <div className="nm">{player(id).name}</div>
+                    <div className="meta num">
+                      {t.nights} night{t.nights === 1 ? '' : 's'} · {fmt(t.inTotal)} in
+                    </div>
+                  </div>
+                  <div className={`amt num ${t.net > 0 ? 'up' : t.net < 0 ? 'down' : 'zero'}`}>
+                    {fmtSigned(t.net)}
+                  </div>
+                  <span className="chev" aria-hidden="true">›</span>
+                </button>
+              ))}
+            </div>
+          )
         ) : (
           <div className="list">
             {state.history.map((game) => {
